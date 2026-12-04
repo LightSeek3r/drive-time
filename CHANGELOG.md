@@ -6,6 +6,15 @@ All notable changes to Drive Time are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-04
+
+### Changed
+
+- The default window is now 2 hours every 15 minutes (9 rows, down from 19). That halves the
+  routing requests per refresh, so the free TomTom quota lasts about 2,200 refreshes a month
+  instead of about 1,000, and the list fills in about 4 seconds. Settings still offer up to 4 hours
+  and down to 5 minutes. People who already saved settings keep their window.
+
 ### Fixed
 
 - TomTom QPS breaches no longer blank the whole list: the Worker retries a rejected request twice
@@ -112,7 +121,8 @@ First public release.
 - Night-first UI with cased road bars and an automatic light theme, in English and French.
 - Paced, cached requests that fit the TomTom free tier.
 
-[Unreleased]: https://github.com/LightSeek3r/drive-time/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/LightSeek3r/drive-time/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/LightSeek3r/drive-time/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/LightSeek3r/drive-time/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/LightSeek3r/drive-time/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/LightSeek3r/drive-time/compare/v0.4.0...v0.5.0

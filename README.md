@@ -31,7 +31,7 @@
 </table>
 
 Pick where you start and where you are going, and Drive Time lines up the car travel time for a list
-of departure times: your start time, then one departure every 10 minutes for three hours (19 rows).
+of departure times: your start time, then one departure every 15 minutes for two hours (9 rows).
 Settings change the look-ahead (2, 3 or 4 hours) and the step (5, 10, 15 or 30 minutes), up to 25
 rows. Each bar is the trip at its fastest plus the minutes traffic adds, and the best time to leave
 is called out with the minutes it saves. Tap a row to restart the list at that time. Free, no
@@ -51,7 +51,7 @@ The TomTom key never reaches the browser. The app calls its own `/api/*` routes,
 calls the app makes, accepts same-origin browser requests, and rate limits per IP (60 requests per
 minute), so the key cannot be spent on anything else.
 
-Each refresh makes one routing request per row (19 with the default window, 25 at most; Settings
+Each refresh makes one routing request per row (9 with the default window, 25 at most; Settings
 shows the count). Results are cached for 5 minutes. Refresh is manual, plus an automatic one when
 you come back to the tab after more than 5 minutes. That keeps the app inside TomTom's free tier
 (20,000 routing requests per month, no card required).
@@ -65,7 +65,7 @@ pages (2026-12):
 - QPS is per key and per API, shared by every visitor and tab: Routing 5, Search 5. QPS management
   needs a contracted account, so the free tier cannot raise it. Over the limit TomTom answers 429,
   or a 403 naming the QPS limit.
-- Monthly volume: Routing 20K requests (about 1,000 refreshes at the default 19 rows), legacy Search
+- Monthly volume: Routing 20K requests (about 2,200 refreshes at the default 9 rows), legacy Search
   API (`/search/2/search`, used for suggestions) 2.5K.
 - Batch Routing does not help: every batch item still counts toward the Routing QPS and quota.
 - A browser starts at most one routing request every 400 ms, and the Worker retries a QPS rejection
