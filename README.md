@@ -54,7 +54,22 @@ minute), so the key cannot be spent on anything else.
 Each refresh makes one routing request per row (19 with the default window, 25 at most; Settings
 shows the count). Results are cached for 5 minutes. Refresh is manual, plus an automatic one when
 you come back to the tab after more than 5 minutes. That keeps the app inside TomTom's free tier
-(20,000 routing and 20,000 geocoding requests per month, no card required).
+(20,000 routing requests per month, no card required).
+
+### TomTom free-tier limits
+
+Checked on the [pricing](https://developer.tomtom.com/pricing) and
+[QPS limits](https://developer.tomtom.com/platform/documentation/api-best-practices/qps-limits)
+pages (2026-12):
+
+- QPS is per key and per API, shared by every visitor and tab: Routing 5, Search 5. QPS management
+  needs a contracted account, so the free tier cannot raise it. Over the limit TomTom answers 429,
+  or a 403 naming the QPS limit.
+- Monthly volume: Routing 20K requests (about 1,000 refreshes at the default 19 rows), legacy Search
+  API (`/search/2/search`, used for suggestions) 2.5K.
+- Batch Routing does not help: every batch item still counts toward the Routing QPS and quota.
+- A browser starts at most one routing request every 400 ms, and the Worker retries a QPS rejection
+  twice (about 300 and 700 ms, plus jitter) before the app sees it.
 
 ### Live traffic adjustment
 

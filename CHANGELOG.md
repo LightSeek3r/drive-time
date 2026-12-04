@@ -8,6 +8,9 @@ All notable changes to Drive Time are listed here. The format follows
 
 ### Fixed
 
+- TomTom QPS breaches no longer blank the whole list: the Worker retries a rejected request twice
+  with a short jittered delay, and the browser spaces routing requests 400 ms apart instead of 250,
+  because the free Routing limit (5 QPS) is shared by every visitor.
 - The release workflow now extracts the changelog section without a regular expression, and
   Dependabot leaves major version bumps to deliberate upgrades.
 

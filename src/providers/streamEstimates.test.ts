@@ -416,13 +416,13 @@ describe('streamEstimates pacing and rate-limit backoff', () => {
       finished = true;
     });
 
-    await vi.advanceTimersByTimeAsync(1_999);
+    await vi.advanceTimersByTimeAsync(3_199);
     expect(finished).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     await done;
 
     expect(startedAt.map((t) => t - t0)).toEqual([
-      0, 250, 500, 750, 1_000, 1_250, 1_500, 1_750, 2_000,
+      0, 400, 800, 1_200, 1_600, 2_000, 2_400, 2_800, 3_200,
     ]);
   });
 
@@ -457,7 +457,7 @@ describe('streamEstimates pacing and rate-limit backoff', () => {
     await done;
     expect(startedAt).toHaveLength(9);
     expect(maxInFlight()).toBe(3);
-    expect(Math.min(...gaps(startedAt))).toBeGreaterThanOrEqual(250);
+    expect(Math.min(...gaps(startedAt))).toBeGreaterThanOrEqual(400);
   });
 
   it('retries a one-off rate limit and yields a ready slot', async () => {
@@ -485,7 +485,7 @@ describe('streamEstimates pacing and rate-limit backoff', () => {
     expect(states.some((s) => s.status === 'error')).toBe(false);
     // The rate limit is global: no slot starts during the 1 s backoff.
     expect(startedAt.slice(1).every((t) => t - t0 >= 1_000)).toBe(true);
-    expect(Math.min(...gaps(startedAt))).toBeGreaterThanOrEqual(250);
+    expect(Math.min(...gaps(startedAt))).toBeGreaterThanOrEqual(400);
   });
 
   it('exhausts the backoff retries, then short-circuits the remaining slots', async () => {
@@ -564,7 +564,7 @@ describe('streamEstimates pacing and rate-limit backoff', () => {
       onSlot: () => {},
       cache: createEstimateCache(),
     });
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(3_200);
     await done;
     expect(startedAt).toHaveLength(9);
   });

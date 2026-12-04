@@ -23,6 +23,14 @@ const ENDPOINTS: readonly Endpoint[] = [
 ];
 
 export type Fetcher = (input: string) => Promise<Response>;
+export type Wait = (ms: number) => Promise<void>;
+
+// TomTom's free QPS is per key and per product (Routing 5, Search 5), shared by every visitor, so two
+// people refreshing together collide. A short jittered retry here absorbs that before the client sees it.
+const QPS_RETRY_DELAYS_MS: readonly number[] = [300, 700];
+const QPS_RETRY_JITTER_MS = 300;
+// Same signal the client maps to `rate-limited`: 429, or a 403 whose body names the limit.
+const QPS_403 = /limit|qps|quota/i;
 
 export interface Env {
   TOMTOM_API_KEY?: string;
@@ -41,10 +49,19 @@ function isSameOrigin(request: Request, url: URL): boolean {
   return request.headers.get('Origin') === url.origin;
 }
 
+const defaultWait: Wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function isOverQps(response: Response): Promise<boolean> {
+  if (response.status === 429) return true;
+  // Clone so the body is still intact if this turns out to be a different 403 (bad key) to pass through.
+  return response.status === 403 && QPS_403.test(await response.clone().text());
+}
+
 export async function handleApiRequest(
   request: Request,
   env: Env,
   fetchImpl: Fetcher = fetch,
+  wait: Wait = defaultWait,
 ): Promise<Response> {
   if (request.method !== 'GET') return json({ error: 'method-not-allowed' }, 405, { Allow: 'GET' });
 
@@ -80,6 +97,11 @@ export async function handleApiRequest(
   let upstream: Response;
   try {
     upstream = await fetchImpl(upstreamUrl.toString());
+    for (const delay of QPS_RETRY_DELAYS_MS) {
+      if (!(await isOverQps(upstream))) break;
+      await wait(delay + Math.random() * QPS_RETRY_JITTER_MS);
+      upstream = await fetchImpl(upstreamUrl.toString());
+    }
   } catch {
     return json({ error: 'upstream-unreachable' }, 502);
   }

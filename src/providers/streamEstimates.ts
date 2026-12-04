@@ -10,8 +10,9 @@ import { ProviderError, type TrafficProvider } from './trafficProvider';
 
 const CACHE_TTL_MS = 5 * 60_000;
 const MINUTE_MS = 60_000;
-// deliberate: TomTom free tier allows ~5 QPS; starting at most 4 requests/s keeps headroom for search.
-const DEFAULT_MIN_INTERVAL_MS = 250;
+// deliberate: TomTom's free Routing QPS (5) is per key, shared by every visitor and every tab, so one
+// browser takes at most 2.5/s and leaves room for a second user; the Worker retries what still collides.
+const DEFAULT_MIN_INTERVAL_MS = 400;
 // Rate limits are usually a per-second window, so a short wait clears them; 2 retries bound the delay at ~3 s.
 const DEFAULT_RATE_LIMIT_BACKOFF_MS: readonly number[] = [1_000, 2_000];
 
@@ -64,7 +65,7 @@ export interface StreamEstimatesOptions {
   onSlot: (state: SlotState) => void;
   signal?: AbortSignal;
   concurrency?: number;
-  /** Minimum gap between request starts across all slots; cache hits do not consume one. Default 250. */
+  /** Minimum gap between request starts across all slots; cache hits do not consume one. Default 400. */
   minIntervalMs?: number;
   /** Waits before each retry of a rate-limited slot; also delays every other slot. Default [1000, 2000]. */
   rateLimitBackoffMs?: readonly number[];
