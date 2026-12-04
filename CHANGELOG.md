@@ -6,6 +6,12 @@ All notable changes to Drive Time are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Everyone moves to the new default window (2 hours every 15 minutes), including people who had
+  already saved settings in 0.7 or earlier. Their language is kept; the look-ahead and step go back
+  to the default once and can be changed again in Settings.
+
 ## [0.8.0] - 2026-12-04
 
 ### Changed

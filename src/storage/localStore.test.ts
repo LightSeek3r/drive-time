@@ -69,6 +69,32 @@ describe('createLocalStore', () => {
     expect(makeStore(2).get()).toEqual({ n: 0 });
   });
 
+  it('migrates a payload saved under an older version', () => {
+    localStorage.setItem(KEY, JSON.stringify({ version: 1, data: { n: 9 } }));
+    const store = createLocalStore<Counter>({
+      key: KEY,
+      version: 2,
+      migrate: (from, data) => (from === 1 ? { n: (data as Counter).n + 1 } : null),
+      defaults: () => ({ n: 0 }),
+      validate: validateCounter,
+    });
+
+    expect(store.get()).toEqual({ n: 10 });
+  });
+
+  it('still returns defaults when the migration yields nothing valid', () => {
+    localStorage.setItem(KEY, JSON.stringify({ version: 7, data: { n: 9 } }));
+    const store = createLocalStore<Counter>({
+      key: KEY,
+      version: 2,
+      migrate: () => null,
+      defaults: () => ({ n: 0 }),
+      validate: validateCounter,
+    });
+
+    expect(store.get()).toEqual({ n: 0 });
+  });
+
   it('returns defaults when validation fails', () => {
     localStorage.setItem(KEY, JSON.stringify({ version: 1, data: { n: 'nine' } }));
 

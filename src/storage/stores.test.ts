@@ -48,6 +48,18 @@ describe('stores', () => {
     expect(localStorage.getItem('ht:v1:lastTrip')).not.toBeNull();
   });
 
+  it('moves v1 settings to the default window and keeps the language', () => {
+    localStorage.setItem(
+      'ht:v1:settings',
+      JSON.stringify({ version: 1, data: { lang: 'fr', span: 180, step: 10 } }),
+    );
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: 'ht:v1:settings', storageArea: localStorage }),
+    );
+
+    expect(settingsStore.get()).toEqual({ lang: 'fr', span: 120, step: 15 });
+  });
+
   it('falls back to defaults when stored data fails validation', () => {
     localStorage.setItem('ht:v1:settings', JSON.stringify({ version: 1, data: { lang: 'xx' } }));
     window.dispatchEvent(
