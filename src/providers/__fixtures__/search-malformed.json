@@ -1,9 +1,0 @@
-{
-  "results": [
-    {
-      "id": "a",
-      "address": { "freeformAddress": "Lyon" },
-      "position": { "lat": "45.7", "lon": 4.8 }
-    }
-  ]
-}

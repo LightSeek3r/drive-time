@@ -6,17 +6,22 @@ All notable changes to Drive Time are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Place suggestions come from TomTom's Orbis Places Search API instead of the previous-generation
+  Search API, which raises the free monthly quota from 2,500 to 10,000 suggestions. The coordinates
+  are fetched when you pick a suggestion, so a pick is briefly pending and a failure shows its
+  message in the list. Category shortcuts such as "Restaurant" are no longer offered. The TomTom key
+  needs the Places Search API product enabled.
+- Everyone moves to the new default window (2 hours every 15 minutes), including people who had
+  already saved settings in 0.7 or earlier. Their language is kept; the look-ahead and step go back
+  to the default once and can be changed again in Settings.
+
 ### Security
 
 - Development dependencies updated to clear all 19 Dependabot alerts (Vite 6.4, Vitest 5, Wrangler
   4.171, plus patched transitive packages: cross-spawn, ws, terser, minimatch, glob, tinypool). The
   shipped app and Worker code are unchanged; the affected packages only run during build and test.
-
-### Changed
-
-- Everyone moves to the new default window (2 hours every 15 minutes), including people who had
-  already saved settings in 0.7 or earlier. Their language is kept; the look-ahead and step go back
-  to the default once and can be changed again in Settings.
 
 ## [0.8.0] - 2026-12-04
 

@@ -1,4 +1,11 @@
-import type { LatLng, Lang, Place, ProviderErrorKind, RouteEstimate } from '../domain/types';
+import type {
+  LatLng,
+  Lang,
+  Place,
+  PlaceSuggestion,
+  ProviderErrorKind,
+  RouteEstimate,
+} from '../domain/types';
 
 export class ProviderError extends Error {
   readonly kind: ProviderErrorKind;
@@ -15,6 +22,15 @@ export interface SuggestRequest {
   lang: Lang;
   /** Bias results toward this point (usually the user's location or origin). */
   near?: LatLng;
+  /** One id per typing session, from the first keystroke to the pick; TomTom uses it to relate the calls. */
+  session?: string;
+  signal?: AbortSignal;
+}
+
+export interface DetailsRequest {
+  suggestion: PlaceSuggestion;
+  lang: Lang;
+  session?: string;
   signal?: AbortSignal;
 }
 
@@ -27,8 +43,10 @@ export interface RouteRequest {
 
 /** The seam between the app and a routing vendor. TomTom is the only implementation in v1. */
 export interface TrafficProvider {
-  /** Place autocomplete. Rejects with ProviderError. */
-  suggest(request: SuggestRequest): Promise<Place[]>;
+  /** Place autocomplete, without positions. Rejects with ProviderError. */
+  suggest(request: SuggestRequest): Promise<PlaceSuggestion[]>;
+  /** The chosen suggestion as a place with coordinates. Rejects with ProviderError. */
+  details(request: DetailsRequest): Promise<Place>;
   /** One departure time -> one estimate. Rejects with ProviderError. */
   route(request: RouteRequest): Promise<RouteEstimate>;
 }

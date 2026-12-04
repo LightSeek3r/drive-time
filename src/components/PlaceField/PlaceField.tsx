@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import type { Place } from '../../domain/types';
+import type { Place, PlaceSuggestion } from '../../domain/types';
 import { useT } from '../../i18n';
 import { Icon, type IconName } from '../Icon/Icon';
 import styles from './PlaceField.module.css';
@@ -24,14 +24,15 @@ interface PlaceFieldProps {
   value: Place | null;
   /** A saved-place name ("Home") shown in bold ahead of the address. */
   tag?: string;
-  suggestions: readonly Place[];
+  suggestions: readonly PlaceSuggestion[];
   /** Offered while the field is focused and empty of typing, so Home and Work are one pick away. */
   shortcuts?: readonly PlaceShortcut[];
   status: SearchStatus;
   /** Shown in place of the list when the search failed. */
   errorMessage?: string;
   onQueryChange: (query: string) => void;
-  onSelect: (place: Place) => void;
+  /** Resolves once the pick is final; the field stays open until then, and when it rejects the parent says why. */
+  onSelect: (suggestion: PlaceSuggestion) => void | Promise<void>;
   onFocus?: () => void;
   /** Controls that live inside the field, after the text (e.g. "use my location"). */
   trailing?: ReactNode;
@@ -93,6 +94,8 @@ export function PlaceField({
   const [searching, setSearching] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [picking, setPicking] = useState(false);
+  const pickingRef = useRef(false);
 
   const typing = draft !== null && draft.trim() !== '';
   const showShortcuts = focused && !dismissed && !typing && shortcuts.length > 0;
@@ -108,6 +111,22 @@ export function PlaceField({
     setSearching(false);
     setActiveIndex(-1);
     onQueryChange('');
+  };
+
+  const pick = async (suggestion: PlaceSuggestion) => {
+    // A second tap while the position is still being fetched would start a second details call.
+    if (pickingRef.current) return;
+    pickingRef.current = true;
+    setPicking(true);
+    try {
+      await onSelect(suggestion);
+      reset();
+    } catch {
+      // Left open on purpose: the parent turns the failure into the message shown in this list.
+    } finally {
+      pickingRef.current = false;
+      setPicking(false);
+    }
   };
 
   const options: readonly Option[] = showShortcuts
@@ -131,16 +150,13 @@ export function PlaceField({
             }
           : null,
       }))
-    : suggestions.map((place) => ({
-        id: place.id,
-        label: place.label,
-        address: place.address,
+    : suggestions.map((suggestion) => ({
+        id: suggestion.id,
+        label: suggestion.label,
+        address: suggestion.address,
         icon: null,
         setup: false,
-        choose: () => {
-          reset();
-          onSelect(place);
-        },
+        choose: () => void pick(suggestion),
         edit: null,
       }));
   const hasOptions = options.length > 0;
@@ -259,6 +275,7 @@ export function PlaceField({
           role="listbox"
           aria-label={label}
           className={styles.list}
+          aria-busy={picking}
           hidden={!hasOptions}
         >
           {options.map((option, index) => (

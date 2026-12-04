@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import type { Lang, LatLng, Place, ProviderErrorKind } from '../domain/types';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Lang, LatLng, Place, PlaceSuggestion, ProviderErrorKind } from '../domain/types';
 import { ProviderError } from '../providers/trafficProvider';
 import { useStablePoint } from './useStablePoint';
 import { useTrafficProvider } from './useTrafficProvider';
@@ -16,7 +16,7 @@ export interface PlaceSearchInput {
 }
 
 export interface PlaceSearchResult {
-  suggestions: Place[];
+  suggestions: PlaceSuggestion[];
   status: PlaceSearchStatus;
   error: ProviderErrorKind | null;
 }
@@ -27,15 +27,26 @@ interface SearchState {
   result: PlaceSearchResult;
 }
 
-const NO_SUGGESTIONS: Place[] = [];
+const NO_SUGGESTIONS: PlaceSuggestion[] = [];
 const IDLE_RESULT: PlaceSearchResult = { suggestions: NO_SUGGESTIONS, status: 'idle', error: null };
-function ready(suggestions: Place[]): PlaceSearchResult {
+function ready(suggestions: PlaceSuggestion[]): PlaceSearchResult {
   return { suggestions, status: 'ready', error: null };
 }
 
 const IDLE_STATE: SearchState = { requestKey: '', result: IDLE_RESULT };
 
-export function usePlaceSearch({ query, lang, near }: PlaceSearchInput): PlaceSearchResult {
+export interface PlaceSearch extends PlaceSearchResult {
+  /** Fetches the position of a chosen suggestion and ends the typing session. Rejects with ProviderError. */
+  resolve: (suggestion: PlaceSuggestion) => Promise<Place>;
+}
+
+function newSessionId(): string | undefined {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : undefined;
+}
+
+export function usePlaceSearch({ query, lang, near }: PlaceSearchInput): PlaceSearch {
   const provider = useTrafficProvider();
   const nearPoint = useStablePoint(near);
   const trimmed = query.trim();
@@ -43,12 +54,15 @@ export function usePlaceSearch({ query, lang, near }: PlaceSearchInput): PlaceSe
   const requestKey = `${lang}|${nearPoint ? `${nearPoint.lat},${nearPoint.lon}` : '-'}|${trimmed}`;
 
   const [state, setState] = useState<SearchState>(IDLE_STATE);
-  const lastSuccess = useRef<{ requestKey: string; suggestions: Place[] } | null>(null);
+  // One id from the first keystroke to the pick, so TomTom sees the suggest calls and the details call as one flow.
+  const sessionRef = useRef<string | undefined>(undefined);
+  const lastSuccess = useRef<{ requestKey: string; suggestions: PlaceSuggestion[] } | null>(null);
 
   useEffect(() => {
     if (!searchable) {
       // Drops stale suggestions so a retyped query does not briefly show the old list.
       setState(IDLE_STATE);
+      sessionRef.current = undefined;
       return;
     }
     const cached = lastSuccess.current;
@@ -59,8 +73,15 @@ export function usePlaceSearch({ query, lang, near }: PlaceSearchInput): PlaceSe
 
     const controller = new AbortController();
     const timer = setTimeout(() => {
+      sessionRef.current ??= newSessionId();
       provider
-        .suggest({ query: trimmed, lang, near: nearPoint ?? undefined, signal: controller.signal })
+        .suggest({
+          query: trimmed,
+          lang,
+          near: nearPoint ?? undefined,
+          session: sessionRef.current,
+          signal: controller.signal,
+        })
         .then(
           (suggestions) => {
             if (controller.signal.aborted) return;
@@ -85,10 +106,19 @@ export function usePlaceSearch({ query, lang, near }: PlaceSearchInput): PlaceSe
     };
   }, [searchable, requestKey, provider, trimmed, lang, nearPoint]);
 
-  if (!searchable) return IDLE_RESULT;
+  const resolve = useCallback(
+    async (suggestion: PlaceSuggestion) => {
+      const session = sessionRef.current;
+      sessionRef.current = undefined;
+      return provider.details({ suggestion, lang, session });
+    },
+    [provider, lang],
+  );
+
+  if (!searchable) return { ...IDLE_RESULT, resolve };
   if (state.requestKey !== requestKey) {
     // Keep the previous list on screen while the next one is debounced or in flight.
-    return { suggestions: state.result.suggestions, status: 'loading', error: null };
+    return { suggestions: state.result.suggestions, status: 'loading', error: null, resolve };
   }
-  return state.result;
+  return { ...state.result, resolve };
 }

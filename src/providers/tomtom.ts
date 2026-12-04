@@ -1,7 +1,8 @@
 import { toRfc3339 } from '../domain/departures';
-import type { Lang, LatLng, Place, RouteEstimate } from '../domain/types';
+import type { Lang, LatLng, Place, PlaceSuggestion, RouteEstimate } from '../domain/types';
 import {
   ProviderError,
+  type DetailsRequest,
   type RouteRequest,
   type SuggestRequest,
   type TrafficProvider,
@@ -9,8 +10,20 @@ import {
 
 // Same-origin proxy (worker/) that adds the TomTom key; the browser never holds it.
 const ROUTING_URL = '/api/routing/1/calculateRoute/';
-const SEARCH_URL = '/api/search/2/search/';
-const SUGGEST_LIMIT = 6;
+const SUGGEST_URL = '/api/places/suggest';
+const DETAILS_URL = '/api/places/details/';
+
+// Orbis result kind -> the path segment its details endpoint expects. `discoverAction` ("Restaurant") is
+// a category shortcut with no place behind it, so it has no entry and is dropped.
+const DETAILS_SEGMENT: Readonly<Record<string, string>> = {
+  poi: 'pois',
+  address: 'addresses',
+  street: 'streets',
+  intersection: 'intersections',
+  area: 'areas',
+};
+// Same shape the Worker accepts; anything else could not be fetched back.
+const RESULT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 const SEARCH_LANGUAGE: Record<Lang, string> = { en: 'en-GB', fr: 'fr-FR' };
 
@@ -54,18 +67,32 @@ export function createTomTomProvider({ fetchImpl }: TomTomOptions = {}): Traffic
       return parseRoute(await getJson(url, signal));
     },
 
-    async suggest({ query, lang, near, signal }: SuggestRequest): Promise<Place[]> {
+    async suggest({
+      query,
+      lang,
+      near,
+      session,
+      signal,
+    }: SuggestRequest): Promise<PlaceSuggestion[]> {
       const trimmed = query.trim();
       if (trimmed === '') return [];
-      const url = new URL(`${SEARCH_URL}${encodeURIComponent(trimmed)}.json`, location.origin);
-      url.searchParams.set('typeahead', 'true');
-      url.searchParams.set('limit', String(SUGGEST_LIMIT));
-      url.searchParams.set('language', SEARCH_LANGUAGE[lang]);
+      const url = new URL(SUGGEST_URL, location.origin);
+      url.searchParams.set('q', trimmed);
+      url.searchParams.set('lang', SEARCH_LANGUAGE[lang]);
       if (near) {
         url.searchParams.set('lat', near.lat.toFixed(6));
         url.searchParams.set('lon', near.lon.toFixed(6));
       }
-      return parseSearch(await getJson(url, signal));
+      if (session !== undefined) url.searchParams.set('session', session);
+      return parseSuggestions(await getJson(url, signal));
+    },
+
+    async details({ suggestion, lang, session, signal }: DetailsRequest): Promise<Place> {
+      const { type, id } = suggestion.ref;
+      const url = new URL(`${DETAILS_URL}${type}/${id}`, location.origin);
+      url.searchParams.set('lang', SEARCH_LANGUAGE[lang]);
+      if (session !== undefined) url.searchParams.set('session', session);
+      return parseDetails(await getJson(url, signal));
     },
   };
 }
@@ -190,31 +217,53 @@ function parseRoute(json: unknown): RouteEstimate {
   };
 }
 
-function parseSearch(json: unknown): Place[] {
+function parseSuggestions(json: unknown): PlaceSuggestion[] {
   const results = isRecord(json) ? json.results : undefined;
   if (!Array.isArray(results)) throw malformed('search');
-  return results.map(parsePlace);
+  // A result that cannot be fetched back is skipped rather than failing the whole list.
+  return results.flatMap((result: unknown) => {
+    const suggestion = parseSuggestion(result);
+    return suggestion === undefined ? [] : [suggestion];
+  });
 }
 
-function parsePlace(result: unknown): Place {
-  if (!isRecord(result) || !isRecord(result.address) || !isLatLng(result.position)) {
-    throw malformed('search');
-  }
+function parseSuggestion(result: unknown): PlaceSuggestion | undefined {
+  if (!isRecord(result) || typeof result.type !== 'string') return undefined;
+  const segment = DETAILS_SEGMENT[result.type];
   const id = optionalString(result.id);
-  const address = optionalString(result.address.freeformAddress);
-  if (id === undefined || address === undefined) throw malformed('search');
-
-  const poiName = isRecord(result.poi) ? optionalString(result.poi.name) : undefined;
-  const streetName = optionalString(result.address.streetName);
-  const streetNumber = optionalString(result.address.streetNumber);
-  const street = streetName && streetNumber ? `${streetNumber} ${streetName}` : streetName;
-  const locality =
-    optionalString(result.address.municipality) ?? optionalString(result.address.localName);
-
+  const label = optionalString(result.title);
+  if (segment === undefined || id === undefined || label === undefined || !RESULT_ID.test(id)) {
+    return undefined;
+  }
   return {
     id: `tomtom:${id}`,
-    label: poiName ?? street ?? locality ?? address,
-    address,
-    position: { lat: result.position.lat, lon: result.position.lon },
+    label,
+    address: addressLine(result, label),
+    ref: { type: segment, id },
   };
+}
+
+function parseDetails(json: unknown): Place {
+  if (!isRecord(json)) throw malformed('details');
+  const id = optionalString(json.id);
+  const label = optionalString(json.title);
+  const position = parsePosition(json.position);
+  if (id === undefined || label === undefined || position === undefined) throw malformed('details');
+  return { id: `tomtom:${id}`, label, address: addressLine(json, label), position };
+}
+
+/** The subtitles are TomTom's own localised address lines; the title stands in when there are none. */
+function addressLine(result: Record<string, unknown>, title: string): string {
+  const lines = Array.isArray(result.subtitles)
+    ? result.subtitles.flatMap((line: unknown) => optionalString(line) ?? [])
+    : [];
+  return lines.length > 0 ? lines.join(', ') : title;
+}
+
+/** GeoJSON order is [longitude, latitude]. */
+function parsePosition(value: unknown): LatLng | undefined {
+  if (!isRecord(value) || !Array.isArray(value.coordinates)) return undefined;
+  const [lon, lat] = value.coordinates as unknown[];
+  const position = { lat, lon };
+  return isLatLng(position) ? position : undefined;
 }

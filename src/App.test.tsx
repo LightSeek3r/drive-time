@@ -8,6 +8,9 @@ import type { DepartureEstimatesResult } from './hooks/useDepartureEstimates';
 import { I18nProvider } from './i18n';
 import { lastTripStore, placesStore, settingsStore } from './storage/stores';
 
+// The mocked suggestions here are whole places, so resolving one is the identity.
+const resolve = (suggestion: unknown) => Promise.resolve(suggestion);
+
 const mocks = vi.hoisted(() => ({
   estimates: vi.fn(),
   search: vi.fn(),
@@ -76,7 +79,9 @@ beforeEach(() => {
   lastTripStore.set({ from: null, to: null });
   settingsStore.set({ lang: 'en', span: 120, step: 15 });
   mocks.estimates.mockReset().mockReturnValue(resultWith());
-  mocks.search.mockReset().mockReturnValue({ suggestions: [], status: 'idle', error: null });
+  mocks.search
+    .mockReset()
+    .mockReturnValue({ suggestions: [], status: 'idle', error: null, resolve });
   mocks.online.mockReset().mockReturnValue(true);
 });
 
@@ -189,7 +194,7 @@ describe('App', () => {
       address: '3 Quai Claude Bernard, Lyon',
       position: { lat: 45.74, lon: 4.86 },
     };
-    mocks.search.mockReturnValue({ suggestions: [newHome], status: 'ready', error: null });
+    mocks.search.mockReturnValue({ suggestions: [newHome], status: 'ready', error: null, resolve });
     placesStore.set({ home, work });
     lastTripStore.set({ from: home, to: work });
     renderApp();
@@ -205,7 +210,7 @@ describe('App', () => {
   });
 
   it('opens a search dialog for an unsaved Home shortcut and saves the chosen place', async () => {
-    mocks.search.mockReturnValue({ suggestions: [home], status: 'ready', error: null });
+    mocks.search.mockReturnValue({ suggestions: [home], status: 'ready', error: null, resolve });
     renderApp();
     await userEvent.click(screen.getByRole('combobox', { name: 'To' }));
     await userEvent.click(screen.getByRole('option', { name: /^Set Home/ }));

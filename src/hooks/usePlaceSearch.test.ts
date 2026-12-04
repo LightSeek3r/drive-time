@@ -1,26 +1,30 @@
 import { act, renderHook } from '@testing-library/react';
-import type { Lang, Place } from '../domain/types';
+import type { Lang, Place, PlaceSuggestion } from '../domain/types';
 import {
   ProviderError,
+  type DetailsRequest,
   type SuggestRequest,
   type TrafficProvider,
 } from '../providers/trafficProvider';
 import { usePlaceSearch } from './usePlaceSearch';
 
-const suggest = vi.fn<(request: SuggestRequest) => Promise<Place[]>>();
+const suggest = vi.fn<(request: SuggestRequest) => Promise<PlaceSuggestion[]>>();
+const details = vi.fn<(request: DetailsRequest) => Promise<Place>>();
 const provider: TrafficProvider = {
   suggest,
+  details,
   route: () => Promise.reject(new Error('unused')),
 };
 
 vi.mock('./useTrafficProvider', () => ({ useTrafficProvider: () => provider }));
 
-const lyon: Place = {
+const lyon: PlaceSuggestion = {
   id: '1',
   label: 'Lyon',
   address: 'Lyon, France',
-  position: { lat: 45.76, lon: 4.83 },
+  ref: { type: 'areas', id: 'lyon' },
 };
+const lyonPlace: Place = { ...lyon, position: { lat: 45.76, lon: 4.83 } };
 
 interface Props {
   query: string;
@@ -43,6 +47,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   suggest.mockReset();
   suggest.mockResolvedValue([lyon]);
+  details.mockReset();
+  details.mockResolvedValue(lyonPlace);
 });
 
 afterEach(() => {
@@ -56,7 +62,7 @@ describe('usePlaceSearch', () => {
     await advance(1000);
 
     expect(suggest).not.toHaveBeenCalled();
-    expect(result.current).toEqual({ suggestions: [], status: 'idle', error: null });
+    expect(result.current).toMatchObject({ suggestions: [], status: 'idle', error: null });
   });
 
   it('debounces 300 ms, then returns the suggestions', async () => {
@@ -85,11 +91,11 @@ describe('usePlaceSearch', () => {
   });
 
   it('aborts the in-flight request and ignores its late result when the query changes', async () => {
-    let resolveFirst: (places: Place[]) => void = () => undefined;
+    let resolveFirst: (places: PlaceSuggestion[]) => void = () => undefined;
     suggest.mockImplementationOnce(
-      () => new Promise<Place[]>((resolve) => (resolveFirst = resolve)),
+      () => new Promise<PlaceSuggestion[]>((resolve) => (resolveFirst = resolve)),
     );
-    const other: Place = { ...lyon, id: '2', label: 'Paris' };
+    const other: PlaceSuggestion = { ...lyon, id: '2', label: 'Paris' };
     const { result, rerender } = render({ query: 'lyon' });
     await advance(300);
     const firstSignal = suggest.mock.calls[0]?.[0].signal;
@@ -118,7 +124,11 @@ describe('usePlaceSearch', () => {
 
     await advance(300);
 
-    expect(result.current).toEqual({ suggestions: [], status: 'error', error: 'unavailable' });
+    expect(result.current).toMatchObject({
+      suggestions: [],
+      status: 'error',
+      error: 'unavailable',
+    });
   });
 
   it('maps non-provider failures to unknown', async () => {
@@ -147,7 +157,7 @@ describe('usePlaceSearch', () => {
 
     rerender({ query: '' });
 
-    expect(result.current).toEqual({ suggestions: [], status: 'idle', error: null });
+    expect(result.current).toMatchObject({ suggestions: [], status: 'idle', error: null });
   });
 
   it('answers an identical repeat query from the cache', async () => {
@@ -180,5 +190,58 @@ describe('usePlaceSearch', () => {
     unmount();
 
     expect(suggest.mock.calls[0]?.[0].signal?.aborted).toBe(true);
+  });
+
+  describe('picking', () => {
+    it('resolves a suggestion to a place with the language and the typing session', async () => {
+      const { result } = render({ query: 'lyon', lang: 'fr' });
+      await advance(300);
+
+      const place = await act(() => result.current.resolve(lyon));
+
+      expect(place).toEqual(lyonPlace);
+      const session = suggest.mock.calls[0]?.[0].session;
+      expect(session).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+      expect(details.mock.calls[0]?.[0]).toMatchObject({ suggestion: lyon, lang: 'fr', session });
+    });
+
+    it('keeps one session across keystrokes and starts a new one after a pick', async () => {
+      const { result, rerender } = render({ query: 'lyo' });
+      await advance(300);
+      rerender({ query: 'lyon' });
+      await advance(300);
+      const first = suggest.mock.calls[0]?.[0].session;
+      expect(suggest.mock.calls[1]?.[0].session).toBe(first);
+
+      await act(() => result.current.resolve(lyon));
+      rerender({ query: 'lyon part' });
+      await advance(300);
+
+      const next = suggest.mock.calls[2]?.[0].session;
+      expect(next).toBeDefined();
+      expect(next).not.toBe(first);
+    });
+
+    it('starts a new session once the query is cleared', async () => {
+      const { rerender } = render({ query: 'lyon' });
+      await advance(300);
+      rerender({ query: '' });
+      rerender({ query: 'paris' });
+      await advance(300);
+
+      expect(suggest.mock.calls[1]?.[0].session).not.toBe(suggest.mock.calls[0]?.[0].session);
+    });
+
+    it('passes a failed lookup on as the provider error', async () => {
+      details.mockRejectedValue(new ProviderError('offline'));
+      const { result } = render({ query: 'lyon' });
+      await advance(300);
+
+      await expect(act(() => result.current.resolve(lyon))).rejects.toMatchObject({
+        kind: 'offline',
+      });
+    });
   });
 });
