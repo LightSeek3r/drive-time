@@ -7,7 +7,7 @@ import {
 } from '../providers/trafficProvider';
 import { usePlaceSearch } from './usePlaceSearch';
 
-const suggest = vi.fn<[SuggestRequest], Promise<Place[]>>();
+const suggest = vi.fn<(request: SuggestRequest) => Promise<Place[]>>();
 const provider: TrafficProvider = {
   suggest,
   route: () => Promise.reject(new Error('unused')),

@@ -14,7 +14,7 @@ import { deriveError, deriveStatus, useDepartureEstimates } from './useDeparture
 
 vi.mock('../providers/streamEstimates', () => ({ streamEstimates: vi.fn() }));
 
-const stream = streamEstimates as Mock<[StreamEstimatesOptions], Promise<void>>;
+const stream = streamEstimates as Mock<(options: StreamEstimatesOptions) => Promise<void>>;
 
 const home: Place = { id: 'h', label: 'Home', address: '', position: { lat: 45.76, lon: 4.83 } };
 const work: Place = {
