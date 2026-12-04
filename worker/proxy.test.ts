@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { handleApiRequest, type Env, type Fetcher } from './proxy';
+import { handleApiRequest, type Env, type Fetcher, type Wait } from './proxy';
 
 const ORIGIN = 'https://drive-time.unit42.fr';
 const KEY = 'server-secret';
@@ -29,6 +29,7 @@ interface CallOptions {
   headers?: Record<string, string>;
   env?: Env;
   fetchImpl?: ReturnType<typeof upstreamOk>;
+  wait?: Wait;
 }
 
 async function call(
@@ -38,12 +39,14 @@ async function call(
     headers = SAME_ORIGIN,
     env = makeEnv(),
     fetchImpl = upstreamOk(),
+    wait = () => Promise.resolve(),
   }: CallOptions = {},
 ) {
   const response = await handleApiRequest(
     new Request(`${ORIGIN}${path}`, { method, headers }),
     env,
     fetchImpl,
+    wait,
   );
   return { response, fetchImpl };
 }
@@ -203,5 +206,61 @@ describe('handleApiRequest', () => {
     const { response } = await call(ROUTE, { fetchImpl });
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({ error: 'upstream-unreachable' });
+  });
+
+  describe('QPS collisions', () => {
+    function sequence(...responses: Response[]) {
+      const queue = [...responses];
+      return vi.fn<Parameters<Fetcher>, ReturnType<Fetcher>>(() => {
+        const next = queue.shift();
+        return Promise.resolve(next ?? new Response('exhausted', { status: 500 }));
+      });
+    }
+    const ok = () =>
+      new Response('{"ok":true}', { headers: { 'Content-Type': 'application/json' } });
+
+    it('retries a 429 and returns the later success', async () => {
+      const fetchImpl = sequence(new Response('', { status: 429 }), ok());
+      const wait = vi.fn<Parameters<Wait>, ReturnType<Wait>>(() => Promise.resolve());
+      const { response } = await call(ROUTE, { fetchImpl, wait });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ ok: true });
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      expect(wait).toHaveBeenCalledTimes(1);
+      const [delay] = wait.mock.calls[0] ?? [];
+      expect(delay).toBeGreaterThanOrEqual(300);
+      expect(delay).toBeLessThan(600);
+    });
+
+    it('retries a 403 whose body names the QPS limit', async () => {
+      const fetchImpl = sequence(
+        new Response('<h1>Developer Over Qps</h1>', { status: 403 }),
+        ok(),
+      );
+      const { response } = await call(ROUTE, { fetchImpl });
+      expect(response.status).toBe(200);
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+
+    it('passes a 403 that is not a limit straight through, body intact', async () => {
+      const fetchImpl = sequence(new Response('<h1>Forbidden</h1>', { status: 403 }), ok());
+      const { response } = await call(ROUTE, { fetchImpl });
+      expect(response.status).toBe(403);
+      expect(await response.text()).toBe('<h1>Forbidden</h1>');
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives up after two retries and hands the last limit response to the client', async () => {
+      const fetchImpl = sequence(
+        new Response('', { status: 429 }),
+        new Response('', { status: 429 }),
+        new Response('still limited', { status: 429 }),
+        ok(),
+      );
+      const { response } = await call(ROUTE, { fetchImpl });
+      expect(response.status).toBe(429);
+      expect(await response.text()).toBe('still limited');
+      expect(fetchImpl).toHaveBeenCalledTimes(3);
+    });
   });
 });
