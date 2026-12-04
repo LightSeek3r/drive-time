@@ -12,11 +12,14 @@ const place: Place = {
   position: { lat: 45.76, lon: 4.85 },
 };
 
+// The suggestions here are whole places, so resolving one is the identity.
+const resolve = (suggestion: unknown) => Promise.resolve(suggestion);
+
 vi.mock('../../hooks/usePlaceSearch', () => ({
   usePlaceSearch: ({ query }: { query: string }) =>
     query.length >= 3
-      ? { suggestions: [place], status: 'ready', error: null }
-      : { suggestions: [], status: 'idle', error: null },
+      ? { suggestions: [place], status: 'ready', error: null, resolve }
+      : { suggestions: [], status: 'idle', error: null, resolve },
 }));
 
 function setup(target: 'home' | 'work' | null = 'work', current?: typeof place) {

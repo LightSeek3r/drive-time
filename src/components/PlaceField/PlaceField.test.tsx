@@ -1,14 +1,14 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Place } from '../../domain/types';
+import type { Place, PlaceSuggestion } from '../../domain/types';
 import { I18nProvider } from '../../i18n';
 import { PlaceField, type SearchStatus } from './PlaceField';
 
-const places: Place[] = [
-  { id: 'a', label: 'Part-Dieu', address: 'Part-Dieu, Lyon', position: { lat: 45.76, lon: 4.85 } },
-  { id: 'b', label: 'Perrache', address: 'Perrache, Lyon', position: { lat: 45.75, lon: 4.82 } },
+const places: PlaceSuggestion[] = [
+  { id: 'a', label: 'Part-Dieu', address: 'Part-Dieu, Lyon', ref: { type: 'pois', id: 'a' } },
+  { id: 'b', label: 'Perrache', address: 'Perrache, Lyon', ref: { type: 'pois', id: 'b' } },
 ];
 
 function Harness({
@@ -16,9 +16,9 @@ function Harness({
   status = 'ready',
   onSelect,
 }: {
-  suggestions?: Place[];
+  suggestions?: PlaceSuggestion[];
   status?: SearchStatus;
-  onSelect: (place: Place) => void;
+  onSelect: (suggestion: PlaceSuggestion) => void | Promise<void>;
 }) {
   const [value, setValue] = useState<Place | null>(null);
   return (
@@ -29,9 +29,9 @@ function Harness({
         suggestions={suggestions}
         status={status}
         onQueryChange={vi.fn()}
-        onSelect={(place) => {
-          setValue(place);
-          onSelect(place);
+        onSelect={async (suggestion) => {
+          await onSelect(suggestion);
+          setValue({ ...suggestion, position: { lat: 45.7, lon: 4.8 } });
         }}
       />
     </I18nProvider>
@@ -84,6 +84,36 @@ describe('PlaceField combobox', () => {
     await userEvent.type(screen.getByRole('combobox'), 'per');
     await userEvent.click(screen.getByRole('option', { name: /Perrache/ }));
     expect(onSelect).toHaveBeenCalledWith(places[1]);
+  });
+
+  it('stays open and ignores a second tap while the pick is being resolved', async () => {
+    let finish: () => void = () => undefined;
+    const onSelect = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    render(<Harness onSelect={onSelect} />);
+    const input = screen.getByRole('combobox');
+    await userEvent.type(input, 'per');
+    await userEvent.click(screen.getByRole('option', { name: /Perrache/ }));
+    await userEvent.keyboard('{Enter}');
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('listbox')).toHaveAttribute('aria-busy', 'true');
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+
+    await act(async () => finish());
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('stays open when the pick fails, so the parent can say why', async () => {
+    const onSelect = vi.fn(() => Promise.reject(new Error('offline')));
+    render(<Harness onSelect={onSelect} />);
+    const input = screen.getByRole('combobox');
+    await userEvent.type(input, 'per');
+    await userEvent.click(screen.getByRole('option', { name: /Perrache/ }));
+
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('listbox')).toHaveAttribute('aria-busy', 'false');
+    await userEvent.click(screen.getByRole('option', { name: /Perrache/ }));
+    expect(onSelect).toHaveBeenCalledTimes(2);
   });
 
   it('says so when nothing matches', async () => {

@@ -13,9 +13,11 @@ import routeMapMatching from './__fixtures__/route-map-matching-failure.json';
 import routeNoRoute from './__fixtures__/route-no-route.json';
 import routeNoFreeFlow from './__fixtures__/route-success-no-freeflow.json';
 import routeSuccess from './__fixtures__/route-success.json';
-import searchEmpty from './__fixtures__/search-empty.json';
-import searchMalformed from './__fixtures__/search-malformed.json';
-import searchSuccess from './__fixtures__/search-success.json';
+import detailsMalformed from './__fixtures__/details-malformed.json';
+import detailsSuccess from './__fixtures__/details-success.json';
+import suggestEmpty from './__fixtures__/suggest-empty.json';
+import suggestMalformed from './__fixtures__/suggest-malformed.json';
+import suggestSuccess from './__fixtures__/suggest-success.json';
 
 const routeRequest: RouteRequest = {
   from: { lat: 45.76, lon: 4.83 },
@@ -196,92 +198,161 @@ describe('createTomTomProvider().route', () => {
 });
 
 describe('createTomTomProvider().suggest', () => {
-  it('maps search results to places', async () => {
-    const { fetchImpl } = fakeFetch(() => json(searchSuccess));
-    const places = await createTomTomProvider({ fetchImpl }).suggest({
+  it('keeps the places TomTom can detail and drops category shortcuts and unknown kinds', async () => {
+    const { fetchImpl } = fakeFetch(() => json(suggestSuccess));
+    const suggestions = await createTomTomProvider({ fetchImpl }).suggest({
       query: 'part dieu',
       lang: 'fr',
     });
-    expect(places).toEqual([
+    expect(suggestions).toEqual([
       {
         id: 'tomtom:g6JpZK8yNTAwMDkwMDAzNzM1NjahY6NGUkGhdqdVbmlmaWVk',
         label: 'Gare de Lyon Part-Dieu',
-        address: 'Place Charles Béraudier, 69003 Lyon',
-        position: { lat: 45.76058, lon: 4.85954 },
+        address: 'Place Charles Béraudier, 69003 Lyon, France',
+        ref: { type: 'pois', id: 'g6JpZK8yNTAwMDkwMDAzNzM1NjahY6NGUkGhdqdVbmlmaWVk' },
       },
       {
         id: 'tomtom:ZZ1aAAvMDGwzNTE4ODU2NjE',
         label: '17 Rue du Docteur Bouchut',
-        address: '17 Rue du Docteur Bouchut, 69003 Lyon',
-        position: { lat: 45.76084, lon: 4.85468 },
+        address: '69003 Lyon',
+        ref: { type: 'addresses', id: 'ZZ1aAAvMDGwzNTE4ODU2NjE' },
       },
       {
         id: 'tomtom:XY1bBBwNDA5ODQ5',
         label: 'Villeurbanne',
         address: 'Villeurbanne',
-        position: { lat: 45.76601, lon: 4.8795 },
+        ref: { type: 'areas', id: 'XY1bBBwNDA5ODQ5' },
       },
     ]);
   });
 
   it('returns an empty list for no results', async () => {
-    const { fetchImpl } = fakeFetch(() => json(searchEmpty));
+    const { fetchImpl } = fakeFetch(() => json(suggestEmpty));
     await expect(
       createTomTomProvider({ fetchImpl }).suggest({ query: 'zzqxq', lang: 'en' }),
     ).resolves.toEqual([]);
   });
 
-  it('builds a typeahead search URL with language and location bias', async () => {
-    const { fetchImpl, urls } = fakeFetch(() => json(searchEmpty));
+  it('builds a suggest URL with the query, language, location bias and session', async () => {
+    const { fetchImpl, urls } = fakeFetch(() => json(suggestEmpty));
     await createTomTomProvider({ fetchImpl }).suggest({
       query: ' Rue de la Paix / 12 ',
       lang: 'en',
       near: { lat: 45.76, lon: 4.83 },
+      session: '3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
     });
     const url = new URL(urls[0]!);
     expect(url.origin).toBe(location.origin);
-    expect(url.pathname).toBe('/api/search/2/search/Rue%20de%20la%20Paix%20%2F%2012.json');
+    expect(url.pathname).toBe('/api/places/suggest');
     expect(Object.fromEntries(url.searchParams)).toEqual({
-      typeahead: 'true',
-      limit: '6',
-      language: 'en-GB',
+      q: 'Rue de la Paix / 12',
+      lang: 'en-GB',
       lat: '45.760000',
       lon: '4.830000',
+      session: '3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
     });
   });
 
-  it('uses fr-FR and no bias when none is given', async () => {
-    const { fetchImpl, urls } = fakeFetch(() => json(searchEmpty));
-    await createTomTomProvider({ fetchImpl }).suggest({
-      query: 'lyon',
-      lang: 'fr',
-    });
+  it('uses fr-FR and sends no bias or session when none is given', async () => {
+    const { fetchImpl, urls } = fakeFetch(() => json(suggestEmpty));
+    await createTomTomProvider({ fetchImpl }).suggest({ query: 'lyon', lang: 'fr' });
     const params = new URL(urls[0]!).searchParams;
-    expect(params.get('language')).toBe('fr-FR');
+    expect(params.get('lang')).toBe('fr-FR');
     expect(params.has('lat')).toBe(false);
+    expect(params.has('session')).toBe(false);
   });
 
   it('skips the request for a blank query', async () => {
-    const { fetchImpl, urls } = fakeFetch(() => json(searchEmpty));
+    const { fetchImpl, urls } = fakeFetch(() => json(suggestEmpty));
     await expect(
       createTomTomProvider({ fetchImpl }).suggest({ query: '  ', lang: 'en' }),
     ).resolves.toEqual([]);
     expect(urls).toEqual([]);
   });
 
-  it('rejects a malformed result with unknown', async () => {
-    const { fetchImpl } = fakeFetch(() => json(searchMalformed));
+  it('rejects a response without a results list with unknown', async () => {
+    const { fetchImpl } = fakeFetch(() => json(suggestMalformed));
     const error = await rejection(
       createTomTomProvider({ fetchImpl }).suggest({ query: 'lyon', lang: 'en' }),
     );
     expect(error.kind).toBe('unknown');
   });
 
-  it('maps 401 to bad-key without leaking the key', async () => {
+  it('maps 401 to unavailable without leaking the key', async () => {
     const { fetchImpl } = fakeFetch(() => json(error401, 401));
     const error = await rejection(
       createTomTomProvider({ fetchImpl }).suggest({ query: 'lyon', lang: 'en' }),
     );
     expect(error.kind).toBe('unavailable');
+  });
+
+  it('maps a 403 that is not a quota message to unavailable, as when the key lacks the product', async () => {
+    const { fetchImpl } = fakeFetch(() =>
+      json({ detailedError: { code: 'FORBIDDEN', message: 'Not entitled to use this API' } }, 403),
+    );
+    const error = await rejection(
+      createTomTomProvider({ fetchImpl }).suggest({ query: 'lyon', lang: 'en' }),
+    );
+    expect(error.kind).toBe('unavailable');
+  });
+
+  it('maps a 429 to rate-limited', async () => {
+    const { fetchImpl } = fakeFetch(() => json({}, 429));
+    const error = await rejection(
+      createTomTomProvider({ fetchImpl }).suggest({ query: 'lyon', lang: 'en' }),
+    );
+    expect(error.kind).toBe('rate-limited');
+  });
+});
+
+describe('createTomTomProvider().details', () => {
+  const suggestion = {
+    id: 'tomtom:g6Jp',
+    label: 'Gare de Lyon Part-Dieu',
+    address: 'Place Charles Béraudier, 69003 Lyon, France',
+    ref: { type: 'pois', id: 'g6Jp' },
+  };
+
+  it('turns the details into a place, reading GeoJSON as [longitude, latitude]', async () => {
+    const { fetchImpl } = fakeFetch(() => json(detailsSuccess));
+    const place = await createTomTomProvider({ fetchImpl }).details({ suggestion, lang: 'fr' });
+    expect(place).toEqual({
+      id: 'tomtom:g6JpZK8yNTAwMDkwMDAzNzM1NjahY6NGUkGhdqdVbmlmaWVk',
+      label: 'Gare de Lyon Part-Dieu',
+      address: 'Place Charles Béraudier, 69003 Lyon',
+      position: { lat: 45.76058, lon: 4.85954 },
+    });
+  });
+
+  it('builds the details URL from the suggestion, with language and session', async () => {
+    const { fetchImpl, urls } = fakeFetch(() => json(detailsSuccess));
+    await createTomTomProvider({ fetchImpl }).details({
+      suggestion,
+      lang: 'en',
+      session: '3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
+    });
+    const url = new URL(urls[0]!);
+    expect(url.origin).toBe(location.origin);
+    expect(url.pathname).toBe('/api/places/details/pois/g6Jp');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      lang: 'en-GB',
+      session: '3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
+    });
+  });
+
+  it('rejects details without a usable position with unknown', async () => {
+    const { fetchImpl } = fakeFetch(() => json(detailsMalformed));
+    const error = await rejection(
+      createTomTomProvider({ fetchImpl }).details({ suggestion, lang: 'en' }),
+    );
+    expect(error.kind).toBe('unknown');
+  });
+
+  it('maps a network failure to offline', async () => {
+    const fetchImpl: typeof fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+    const error = await rejection(
+      createTomTomProvider({ fetchImpl }).details({ suggestion, lang: 'en' }),
+    );
+    expect(error.kind).toBe('offline');
   });
 });

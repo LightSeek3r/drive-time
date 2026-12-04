@@ -62,11 +62,14 @@ Checked on the [pricing](https://developer.tomtom.com/pricing) and
 [QPS limits](https://developer.tomtom.com/platform/documentation/api-best-practices/qps-limits)
 pages (2026-12):
 
-- QPS is per key and per API, shared by every visitor and tab: Routing 5, Search 5. QPS management
-  needs a contracted account, so the free tier cannot raise it. Over the limit TomTom answers 429,
-  or a 403 naming the QPS limit.
-- Monthly volume: Routing 20K requests (about 2,200 refreshes at the default 9 rows), legacy Search
-  API (`/search/2/search`, used for suggestions) 2.5K.
+- QPS is per key and per API, shared by every visitor and tab: Routing 5, Search 5 (Places Search is
+  assumed to follow the same default). QPS management needs a contracted account, so the free tier
+  cannot raise it. Over the limit TomTom answers 429, or a 403 naming the QPS limit.
+- Monthly volume: Routing 20K requests (about 2,200 refreshes at the default 9 rows). Place
+  suggestions use the Orbis Places Search API: Suggest 10K and Details 5K. Each pick costs a few
+  Suggest calls while typing plus one Details call, because Suggest returns no coordinates. The key
+  needs the Places Search API product (MyTomTom, Keys, edit the key); without it the picker answers
+  "service unavailable".
 - Batch Routing does not help: every batch item still counts toward the Routing QPS and quota.
 - A browser starts at most one routing request every 400 ms, and the Worker retries a QPS rejection
   twice (about 300 and 700 ms, plus jitter) before the app sees it.

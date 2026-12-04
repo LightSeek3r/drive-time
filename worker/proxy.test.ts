@@ -6,7 +6,9 @@ const ORIGIN = 'https://drive-time.unit42.fr';
 const KEY = 'server-secret';
 const SAME_ORIGIN = { 'Sec-Fetch-Site': 'same-origin' };
 const ROUTE = '/api/routing/1/calculateRoute/45.764043,4.835659:48.856614,2.352222/json';
-const SEARCH = '/api/search/2/search/lyon%20gare.json';
+const SUGGEST = '/api/places/suggest';
+const DETAILS = '/api/places/details/pois/vQhuXLaNOn8wSq_49yK02w';
+const SESSION = '3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
 
 function makeEnv(overrides: Partial<Env> = {}): Env {
   return {
@@ -51,6 +53,10 @@ async function call(
   return { response, fetchImpl };
 }
 
+function upstreamInit(fetchImpl: ReturnType<typeof upstreamOk>): RequestInit {
+  return fetchImpl.mock.calls[0]?.[1] ?? {};
+}
+
 function upstreamUrl(fetchImpl: ReturnType<typeof upstreamOk>): URL {
   const first = fetchImpl.mock.calls[0];
   if (first === undefined) throw new Error('TomTom was not called');
@@ -72,19 +78,6 @@ describe('handleApiRequest', () => {
     expect(url.searchParams.get('key')).toBe(KEY);
   });
 
-  it('maps a search call and keeps the query segment encoded', async () => {
-    const { fetchImpl } = await call(
-      `${SEARCH}?typeahead=true&limit=6&language=fr-FR&lat=45.7&lon=4.8`,
-    );
-    const url = upstreamUrl(fetchImpl);
-    expect(url.origin + url.pathname).toBe(
-      'https://api.tomtom.com/search/2/search/lyon%20gare.json',
-    );
-    expect([...url.searchParams.keys()].sort()).toEqual(
-      ['key', 'language', 'lat', 'limit', 'lon', 'typeahead'].sort(),
-    );
-  });
-
   it('never forwards a key supplied by the client', async () => {
     const { fetchImpl } = await call(`${ROUTE}?key=attacker&traffic=true`);
     expect(upstreamUrl(fetchImpl).searchParams.getAll('key')).toEqual([KEY]);
@@ -95,14 +88,6 @@ describe('handleApiRequest', () => {
     expect([...upstreamUrl(route.fetchImpl).searchParams.keys()].sort()).toEqual([
       'key',
       'traffic',
-    ]);
-
-    const search = await call(
-      `${SEARCH}?language=en-GB&departAt=2026-11-10T09:00:00Z&traffic=true`,
-    );
-    expect([...upstreamUrl(search.fetchImpl).searchParams.keys()].sort()).toEqual([
-      'key',
-      'language',
     ]);
   });
 
@@ -115,10 +100,14 @@ describe('handleApiRequest', () => {
     '/api/routing/1/calculateRoute/a,b:c,d/json',
     '/api/routing/1/calculateRoute/45.7,4.8:48.8,2.3/json/extra',
     '/api/routing/1/calculateRoute/../../other/json',
-    '/api/search/2/search/a/b.json',
-    '/api/search/2/search/.json',
-    `/api/search/2/search/${'a'.repeat(301)}.json`,
-    '/api/search/2/geocode/lyon.json',
+    '/api/search/2/search/lyon.json',
+    '/api/places/discover',
+    '/api/places/suggest/extra',
+    '/api/places/details/pois',
+    '/api/places/details/POIS/abc',
+    '/api/places/details/pois/a%2Fb',
+    '/api/places/details/pois/../../other',
+    `/api/places/details/pois/${'a'.repeat(65)}`,
   ])('answers 404 without calling TomTom for %s', async (path) => {
     const { response, fetchImpl } = await call(path);
     expect(response.status).toBe(404);
@@ -259,6 +248,91 @@ describe('handleApiRequest', () => {
       expect(response.status).toBe(429);
       expect(await response.text()).toBe('still limited');
       expect(fetchImpl).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  describe('places', () => {
+    function headerOf(fetchImpl: ReturnType<typeof upstreamOk>, name: string): string | null {
+      return new Headers(upstreamInit(fetchImpl).headers).get(name);
+    }
+
+    it('turns a suggest call into an Orbis POST with the key in headers only', async () => {
+      const { response, fetchImpl } = await call(
+        `${SUGGEST}?q=gare%20lyon&lat=45.76&lon=4.83&lang=fr-FR&session=${SESSION}&key=attacker&maxResults=10`,
+      );
+      expect(response.status).toBe(200);
+      const url = upstreamUrl(fetchImpl);
+      expect(url.toString()).toBe('https://api.tomtom.com/maps/orbis/places/suggest');
+      const init = upstreamInit(fetchImpl);
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(String(init.body))).toEqual({
+        query: 'gare lyon',
+        maxResults: 6,
+        preferences: { geometry: { type: 'point', coordinates: [4.83, 45.76] } },
+      });
+      expect(headerOf(fetchImpl, 'TomTom-Api-Key')).toBe(KEY);
+      expect(headerOf(fetchImpl, 'TomTom-Api-Version')).toBe('3');
+      expect(headerOf(fetchImpl, 'Attributes')).toBe('results(id,type,title,subtitles)');
+      expect(headerOf(fetchImpl, 'Accept-Language')).toBe('fr-FR');
+      expect(headerOf(fetchImpl, 'Session-Id')).toBe(SESSION);
+      expect(headerOf(fetchImpl, 'Content-Type')).toBe('application/json');
+    });
+
+    it('suggests without a bias, language or session when none is given', async () => {
+      const { fetchImpl } = await call(`${SUGGEST}?q=lyon`);
+      expect(JSON.parse(String(upstreamInit(fetchImpl).body))).toEqual({
+        query: 'lyon',
+        maxResults: 6,
+      });
+      expect(headerOf(fetchImpl, 'Accept-Language')).toBeNull();
+      expect(headerOf(fetchImpl, 'Session-Id')).toBeNull();
+    });
+
+    it('turns a details call into an Orbis GET asking only for what the app reads', async () => {
+      const { response, fetchImpl } = await call(`${DETAILS}?lang=en-GB&session=${SESSION}`);
+      expect(response.status).toBe(200);
+      expect(upstreamUrl(fetchImpl).toString()).toBe(
+        'https://api.tomtom.com/maps/orbis/places/details/pois/vQhuXLaNOn8wSq_49yK02w',
+      );
+      expect(upstreamInit(fetchImpl).method).toBeUndefined();
+      expect(headerOf(fetchImpl, 'TomTom-Api-Key')).toBe(KEY);
+      expect(headerOf(fetchImpl, 'Attributes')).toBe('id,type,title,subtitles,position');
+      expect(headerOf(fetchImpl, 'Accept-Language')).toBe('en-GB');
+    });
+
+    it.each([
+      ['a missing query', `${SUGGEST}`],
+      ['a blank query', `${SUGGEST}?q=%20%20`],
+      ['an oversized query', `${SUGGEST}?q=${'a'.repeat(301)}`],
+      ['a lone latitude', `${SUGGEST}?q=lyon&lat=45.7`],
+      ['a latitude out of range', `${SUGGEST}?q=lyon&lat=91&lon=4`],
+      ['a non-numeric longitude', `${SUGGEST}?q=lyon&lat=45&lon=abc`],
+      ['a malformed language', `${SUGGEST}?q=lyon&lang=fr`],
+      ['a header-injecting language', `${SUGGEST}?q=lyon&lang=fr-FR%0d%0aX-Evil:1`],
+      ['a session that is not a UUID', `${SUGGEST}?q=lyon&session=abc`],
+      ['a details call with a bad session', `${DETAILS}?session=abc`],
+    ])('answers 400 without calling TomTom for %s', async (_label, path) => {
+      const { response, fetchImpl } = await call(path);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'bad-request' });
+      expect(fetchImpl).not.toHaveBeenCalled();
+    });
+
+    it('does not spend rate-limit budget on a malformed places call', async () => {
+      const limit = vi.fn(() => Promise.resolve({ success: true }));
+      await call(`${SUGGEST}?q=`, { env: makeEnv({ API_RATE_LIMITER: { limit } }) });
+      expect(limit).not.toHaveBeenCalled();
+    });
+
+    it('retries an Orbis 429 on the same POST body', async () => {
+      const queue = [new Response('', { status: 429 }), new Response('{"results":[]}')];
+      const fetchImpl = vi.fn<Fetcher>(() =>
+        Promise.resolve(queue.shift() ?? new Response('', { status: 500 })),
+      );
+      const { response } = await call(`${SUGGEST}?q=lyon`, { fetchImpl });
+      expect(response.status).toBe(200);
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      expect(fetchImpl.mock.calls[1]?.[1]?.body).toBe(fetchImpl.mock.calls[0]?.[1]?.body);
     });
   });
 });

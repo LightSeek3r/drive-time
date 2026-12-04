@@ -147,6 +147,12 @@
   display: block;
 }
 
+/* The pick is being resolved: the rows stay put but read as not tappable. */
+.list[aria-busy='true'] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
 .option {
   display: flex;
   align-items: center;

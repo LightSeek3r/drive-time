@@ -1,0 +1,36 @@
+{
+  "results": [
+    {
+      "title": "Restaurant",
+      "type": "discoverAction",
+      "more": { "operation": "discover" }
+    },
+    {
+      "id": "g6JpZK8yNTAwMDkwMDAzNzM1NjahY6NGUkGhdqdVbmlmaWVk",
+      "type": "poi",
+      "title": "Gare de Lyon Part-Dieu",
+      "subtitles": ["Place Charles Béraudier", "69003 Lyon", "France"]
+    },
+    {
+      "id": "ZZ1aAAvMDGwzNTE4ODU2NjE",
+      "type": "address",
+      "title": "17 Rue du Docteur Bouchut",
+      "subtitles": ["69003 Lyon"]
+    },
+    {
+      "id": "XY1bBBwNDA5ODQ5",
+      "type": "area",
+      "title": "Villeurbanne"
+    },
+    {
+      "id": "bad id with spaces",
+      "type": "poi",
+      "title": "Unfetchable"
+    },
+    {
+      "id": "QQ1cCCwNDA5ODQ5",
+      "type": "somethingNew",
+      "title": "Unknown kind"
+    }
+  ]
+}

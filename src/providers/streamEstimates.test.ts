@@ -28,6 +28,7 @@ function manualProvider() {
   let maxInFlight = 0;
   const provider: TrafficProvider = {
     suggest: async () => [],
+    details: () => Promise.reject(new Error('unused')),
     route: (request) =>
       new Promise<RouteEstimate>((resolve, reject) => {
         inFlight += 1;
@@ -63,6 +64,7 @@ function jitteryProvider(fail?: (request: RouteRequest) => ProviderErrorKind | u
   const requests: RouteRequest[] = [];
   const provider: TrafficProvider = {
     suggest: async () => [],
+    details: () => Promise.reject(new Error('unused')),
     route: async (request) => {
       requests.push(request);
       inFlight += 1;
@@ -323,6 +325,7 @@ describe('streamEstimates', () => {
   it('maps a non-ProviderError rejection to unknown', async () => {
     const provider: TrafficProvider = {
       suggest: async () => [],
+      details: () => Promise.reject(new Error('unused')),
       route: async () => {
         throw new Error('boom');
       },
@@ -373,6 +376,7 @@ function scriptedProvider(
   let maxInFlight = 0;
   const provider: TrafficProvider = {
     suggest: async () => [],
+    details: () => Promise.reject(new Error('unused')),
     route: async (request) => {
       const index = startedAt.length;
       startedAt.push(Date.now());

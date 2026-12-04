@@ -14,6 +14,15 @@ export interface Place {
   position: LatLng;
 }
 
+/** A place the search offered. Its position costs a second request, so it is fetched only once chosen. */
+export interface PlaceSuggestion {
+  id: string;
+  label: string;
+  address: string;
+  /** How TomTom's details endpoint finds it: the path segment for its kind (`pois`, `addresses`…) and its id. */
+  ref: { type: string; id: string };
+}
+
 export type SavedPlaceKey = 'home' | 'work';
 
 export type SavedPlaces = Partial<Record<SavedPlaceKey, Place>>;
