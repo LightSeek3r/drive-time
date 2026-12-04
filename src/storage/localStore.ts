@@ -7,8 +7,10 @@ export interface LocalStore<T> {
 export interface LocalStoreOptions<T> {
   /** Full storage key, e.g. `ht:v1:settings`. */
   key: string;
-  /** Bump when the stored shape changes; older payloads are discarded. */
+  /** Bump when the stored shape changes; older payloads are discarded unless `migrate` keeps them. */
   version: number;
+  /** Turns a payload saved under an older version into the current shape; it still goes through `validate`. */
+  migrate?: (fromVersion: number, data: unknown) => unknown;
   defaults: () => T;
   validate: (raw: unknown) => T | null;
 }
@@ -23,7 +25,7 @@ function getStorage(): Storage | null {
 }
 
 export function createLocalStore<T>(options: LocalStoreOptions<T>): LocalStore<T> {
-  const { key, version, defaults, validate } = options;
+  const { key, version, migrate, defaults, validate } = options;
   const listeners = new Set<() => void>();
   // Holds the snapshot between changes (required by useSyncExternalStore) and doubles as the
   // in-memory fallback when storage is unavailable. `undefined` means "not loaded yet".
@@ -36,8 +38,9 @@ export function createLocalStore<T>(options: LocalStoreOptions<T>): LocalStore<T
       const parsed: unknown = JSON.parse(text);
       if (typeof parsed !== 'object' || parsed === null) return defaults();
       const envelope = parsed as { version?: unknown; data?: unknown };
-      if (envelope.version !== version) return defaults();
-      return validate(envelope.data) ?? defaults();
+      if (envelope.version === version) return validate(envelope.data) ?? defaults();
+      if (migrate === undefined || typeof envelope.version !== 'number') return defaults();
+      return validate(migrate(envelope.version, envelope.data)) ?? defaults();
     } catch {
       // Unreadable storage or corrupt JSON: use defaults, overwritten on the next set().
       return defaults();

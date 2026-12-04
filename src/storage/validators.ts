@@ -63,6 +63,11 @@ export function validateSettings(raw: unknown): Settings | null {
   return { lang: raw.lang, span, step };
 }
 
+/** v1 settings carried the departure window; v2 keeps only the language so everyone moves to the new default window. */
+export function migrateSettings(fromVersion: number, raw: unknown): unknown {
+  return fromVersion === 1 && isRecord(raw) ? { lang: raw.lang } : null;
+}
+
 /** `undefined` signals an invalid value, so it stays distinct from a legitimate `null`. */
 function validateNullablePlace(raw: unknown): Place | null | undefined {
   return raw === null ? null : (validatePlace(raw) ?? undefined);

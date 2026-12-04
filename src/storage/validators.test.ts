@@ -1,5 +1,6 @@
 import type { Place } from '../domain/types';
 import {
+  migrateSettings,
   validateLastTrip,
   validatePlace,
   validateSavedPlaces,
@@ -81,6 +82,22 @@ describe('validateSettings', () => {
 
   it('fills the default window for settings saved before it existed', () => {
     expect(validateSettings({ lang: 'en' })).toEqual({ lang: 'en', span: 120, step: 15 });
+  });
+
+  it('migrates v1 by keeping only the language', () => {
+    expect(migrateSettings(1, { lang: 'fr', span: 240, step: 5, apiKey: 'x' })).toEqual({
+      lang: 'fr',
+    });
+    expect(validateSettings(migrateSettings(1, { lang: 'fr', span: 240, step: 15 }))).toEqual({
+      lang: 'fr',
+      span: 120,
+      step: 15,
+    });
+  });
+
+  it('migrates nothing from other versions or non-objects', () => {
+    expect(migrateSettings(3, { lang: 'fr' })).toBeNull();
+    expect(migrateSettings(1, 'fr')).toBeNull();
   });
 
   it('falls back to the default window for an unusable pair', () => {

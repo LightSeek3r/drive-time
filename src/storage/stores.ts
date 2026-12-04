@@ -1,7 +1,12 @@
 import type { Lang, LastTrip, SavedPlaces, Settings } from '../domain/types';
 import { DEFAULT_WINDOW } from '../domain/window';
 import { createLocalStore } from './localStore';
-import { validateLastTrip, validateSavedPlaces, validateSettings } from './validators';
+import {
+  migrateSettings,
+  validateLastTrip,
+  validateSavedPlaces,
+  validateSettings,
+} from './validators';
 
 function detectLang(): Lang {
   return typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('fr')
@@ -18,7 +23,8 @@ export const placesStore = createLocalStore<SavedPlaces>({
 
 export const settingsStore = createLocalStore<Settings>({
   key: 'ht:v1:settings',
-  version: 1,
+  version: 2,
+  migrate: migrateSettings,
   defaults: () => ({ lang: detectLang(), ...DEFAULT_WINDOW }),
   validate: validateSettings,
 });
