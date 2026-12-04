@@ -28,14 +28,14 @@ describe('stores', () => {
     stubLanguage('fr-CA');
     resetStores();
 
-    expect(settingsStore.get()).toEqual({ lang: 'fr', span: 180, step: 10 });
+    expect(settingsStore.get()).toEqual({ lang: 'fr', span: 120, step: 15 });
   });
 
   it('settings default to English otherwise', () => {
     stubLanguage('de-DE');
     resetStores();
 
-    expect(settingsStore.get()).toEqual({ lang: 'en', span: 180, step: 10 });
+    expect(settingsStore.get()).toEqual({ lang: 'en', span: 120, step: 15 });
   });
 
   it('persists under ht:v1 keys', () => {
@@ -54,6 +54,6 @@ describe('stores', () => {
       new StorageEvent('storage', { key: 'ht:v1:settings', storageArea: localStorage }),
     );
 
-    expect(settingsStore.get()).toEqual({ lang: 'en', span: 180, step: 10 });
+    expect(settingsStore.get()).toEqual({ lang: 'en', span: 120, step: 15 });
   });
 });

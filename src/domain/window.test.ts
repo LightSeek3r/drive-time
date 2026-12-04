@@ -13,7 +13,7 @@ import {
 describe('window', () => {
   it('counts the first departure too', () => {
     expect(slotCount({ span: 120, step: 15 })).toBe(9);
-    expect(slotCount(DEFAULT_WINDOW)).toBe(19);
+    expect(slotCount(DEFAULT_WINDOW)).toBe(9);
   });
 
   it('accepts the default and rejects too many rows or unknown values', () => {

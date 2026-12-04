@@ -8,7 +8,7 @@ export interface DepartureWindow {
 
 export const SPAN_OPTIONS: readonly number[] = [120, 180, 240];
 export const STEP_OPTIONS: readonly number[] = [5, 10, 15, 30];
-export const DEFAULT_WINDOW: DepartureWindow = { span: 180, step: 10 };
+export const DEFAULT_WINDOW: DepartureWindow = { span: 120, step: 15 };
 // Each row is one TomTom routing call on a free quota; also keeps the list a scroll, not a wall.
 export const MAX_SLOTS = 25;
 
