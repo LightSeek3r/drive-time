@@ -2,7 +2,14 @@
   "permissions": {
     "allow": [
       "Bash(npm run *)",
-      "Bash(timeout 100 npx vitest run)"
+      "Bash(timeout 100 npx vitest run)",
+      "Bash(npm audit *)",
+      "Bash(timeout 110 npx vitest run)",
+      "Bash(npm install *)",
+      "Bash(npm view *)",
+      "Bash(git stash *)",
+      "Bash(npx prettier *)",
+      "Bash(timeout 115 npx vitest run)"
     ]
   }
 }

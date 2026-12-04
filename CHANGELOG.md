@@ -6,6 +6,12 @@ All notable changes to Drive Time are listed here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Development dependencies updated to clear all 19 Dependabot alerts (Vite 6.4, Vitest 5, Wrangler
+  4.171, plus patched transitive packages: cross-spawn, ws, terser, minimatch, glob, tinypool). The
+  shipped app and Worker code are unchanged; the affected packages only run during build and test.
+
 ### Changed
 
 - Everyone moves to the new default window (2 hours every 15 minutes), including people who had

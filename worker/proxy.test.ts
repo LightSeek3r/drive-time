@@ -17,7 +17,7 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
 }
 
 function upstreamOk() {
-  return vi.fn<Parameters<Fetcher>, ReturnType<Fetcher>>(() =>
+  return vi.fn<Fetcher>(() =>
     Promise.resolve(
       new Response('{"ok":true}', { headers: { 'Content-Type': 'application/json' } }),
     ),
@@ -159,7 +159,7 @@ describe('handleApiRequest', () => {
   });
 
   it('passes TomTom status, body and content type through, and nothing else', async () => {
-    const fetchImpl = vi.fn<Parameters<Fetcher>, ReturnType<Fetcher>>(() =>
+    const fetchImpl = vi.fn<Fetcher>(() =>
       Promise.resolve(
         new Response('{"detailedError":{"code":"NO_ROUTE_FOUND"}}', {
           status: 400,
@@ -200,9 +200,7 @@ describe('handleApiRequest', () => {
   });
 
   it('answers 502 when TomTom cannot be reached', async () => {
-    const fetchImpl = vi.fn<Parameters<Fetcher>, ReturnType<Fetcher>>(() =>
-      Promise.reject(new TypeError('fetch failed')),
-    );
+    const fetchImpl = vi.fn<Fetcher>(() => Promise.reject(new TypeError('fetch failed')));
     const { response } = await call(ROUTE, { fetchImpl });
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({ error: 'upstream-unreachable' });
@@ -211,7 +209,7 @@ describe('handleApiRequest', () => {
   describe('QPS collisions', () => {
     function sequence(...responses: Response[]) {
       const queue = [...responses];
-      return vi.fn<Parameters<Fetcher>, ReturnType<Fetcher>>(() => {
+      return vi.fn<Fetcher>(() => {
         const next = queue.shift();
         return Promise.resolve(next ?? new Response('exhausted', { status: 500 }));
       });
@@ -221,7 +219,7 @@ describe('handleApiRequest', () => {
 
     it('retries a 429 and returns the later success', async () => {
       const fetchImpl = sequence(new Response('', { status: 429 }), ok());
-      const wait = vi.fn<Parameters<Wait>, ReturnType<Wait>>(() => Promise.resolve());
+      const wait = vi.fn<Wait>(() => Promise.resolve());
       const { response } = await call(ROUTE, { fetchImpl, wait });
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ ok: true });
