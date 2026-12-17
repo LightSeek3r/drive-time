@@ -49,6 +49,9 @@ export const fr: Messages = {
   error_rate_limited: 'Limite de débit atteinte. Réessayez dans quelques instants.',
   error_no_route: 'Aucun itinéraire trouvé entre ces lieux.',
   error_offline: 'Vous semblez hors ligne. Vérifiez votre connexion.',
+  error_network: 'Impossible de joindre le service de trafic. Réessayez dans un instant.',
+  error_forbidden: 'La requête a été refusée. Rechargez la page puis réessayez.',
+  error_server: 'Le service de trafic a rencontré un problème. Réessayez dans un instant.',
   error_unknown: 'Une erreur est survenue. Réessayez.',
   geolocation_denied:
     "L'accès à la localisation a été refusé. Vous pouvez toujours rechercher des lieux.",

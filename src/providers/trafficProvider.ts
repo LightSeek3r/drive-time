@@ -7,6 +7,16 @@ import type {
   RouteEstimate,
 } from '../domain/types';
 
+/**
+ * Errors that will fail every remaining slot the same way; retrying them only burns quota.
+ * `rate-limited` is fatal only once its backoff retries are exhausted.
+ */
+export const FATAL_KINDS: ReadonlySet<ProviderErrorKind> = new Set([
+  'unavailable',
+  'forbidden',
+  'rate-limited',
+]);
+
 export class ProviderError extends Error {
   readonly kind: ProviderErrorKind;
 

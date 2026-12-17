@@ -12,6 +12,7 @@ import type {
 } from '../domain/types';
 import { slotCount, type DepartureWindow } from '../domain/window';
 import { streamEstimates } from '../providers/streamEstimates';
+import { FATAL_KINDS } from '../providers/trafficProvider';
 import { useOnline } from './useOnline';
 import { useStablePoint } from './useStablePoint';
 import { useTrafficProvider } from './useTrafficProvider';
@@ -64,9 +65,6 @@ const EMPTY_RUN: RunState = {
 };
 // Same lifetime as the estimate cache: older than this, a returning user would be reading stale numbers.
 const STALE_AFTER_MS = 5 * 60_000;
-
-// streamEstimates stops scheduling on these and stamps every remaining slot with the same kind.
-const FATAL_KINDS: ReadonlySet<ProviderErrorKind> = new Set(['unavailable', 'rate-limited']);
 
 function slotOf(state: SlotState): DepartureSlot {
   return state.status === 'ready' ? state.estimate.slot : state.slot;

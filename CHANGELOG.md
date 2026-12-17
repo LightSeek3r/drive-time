@@ -9,6 +9,9 @@ All notable changes to Drive Time are listed here. The format follows
 ### Changed
 
 - The app now lives at drive-time.opal42.com. The old drive-time.unit42.fr address keeps working.
+- Error messages now say what went wrong: "offline" only when the device has no connection, and
+  separate messages when the traffic service cannot be reached, answers with a server error, or
+  refuses the request.
 
 ## [0.9.0] - 2026-12-04
 

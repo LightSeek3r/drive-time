@@ -108,11 +108,15 @@ async function httpError(response: Response): Promise<ProviderError> {
   // 401/403 means TomTom rejected the proxy's key and 503 means the proxy has none: neither is fixable by the user.
   if (status === 401 || status === 403) {
     const body = await response.text();
+    if (status === 403 && proxyErrorCode(body) === 'forbidden') {
+      return new ProviderError('forbidden', 'Proxy HTTP 403 (not same-origin)');
+    }
     return status === 403 && QUOTA_403.test(body)
       ? new ProviderError('rate-limited', 'TomTom HTTP 403 (quota)')
       : new ProviderError('unavailable', `TomTom HTTP ${status}`);
   }
   if (status === 503) return new ProviderError('unavailable', 'Proxy HTTP 503');
+  if (status >= 500) return new ProviderError('server', `HTTP ${status}`);
   if (status === 400 || status === 404) {
     const code = detailedErrorText(await response.text());
     if (code !== undefined && NO_ROUTE_CODES.test(code)) {
@@ -121,6 +125,16 @@ async function httpError(response: Response): Promise<ProviderError> {
     return new ProviderError('unknown', `TomTom HTTP ${status}${code ? `: ${code}` : ''}`);
   }
   return new ProviderError('unknown', `TomTom HTTP ${status}`);
+}
+
+/** The Worker's own refusals carry `{"error": "<code>"}`; TomTom's bodies never have that shape. */
+function proxyErrorCode(body: string): string | undefined {
+  try {
+    const json: unknown = JSON.parse(body);
+    return isRecord(json) && typeof json.error === 'string' ? json.error : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** `code` plus `message` of a TomTom JSON error body; docs say to match substrings of either. */
@@ -141,9 +155,12 @@ function toProviderError(error: unknown, signal: AbortSignal | undefined): Provi
   if (error instanceof ProviderError) return error;
   const name = errorName(error);
   if (signal?.aborted || name === 'AbortError') return new ProviderError('aborted');
-  // fetch rejects with TypeError on network failure. TomTom sends CORS headers on 401/403 too
-  // (checked live), so a TypeError here is a real network problem, not a masked auth error.
-  if (name === 'TypeError') return new ProviderError('offline', 'Network request failed');
+  // fetch rejects with TypeError on network failure. The device can be online while the service is not
+  // reachable (DNS, blocked host, dropped connection), which is not the user's connection to check.
+  if (name === 'TypeError') {
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    return new ProviderError(offline ? 'offline' : 'network', 'Network request failed');
+  }
   if (name === 'SyntaxError') return new ProviderError('unknown', 'TomTom returned invalid JSON');
   return new ProviderError('unknown', name ? `Unexpected ${name}` : 'Unexpected error');
 }

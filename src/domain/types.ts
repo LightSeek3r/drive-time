@@ -61,7 +61,15 @@ export type SlotState =
   | { status: 'error'; slot: DepartureSlot; kind: ProviderErrorKind };
 
 export type ProviderErrorKind =
-  'unavailable' | 'rate-limited' | 'no-route' | 'offline' | 'aborted' | 'unknown';
+  | 'unavailable'
+  | 'rate-limited'
+  | 'no-route'
+  | 'offline'
+  | 'network'
+  | 'forbidden'
+  | 'server'
+  | 'aborted'
+  | 'unknown';
 
 export interface Settings {
   lang: Lang;

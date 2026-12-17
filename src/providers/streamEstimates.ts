@@ -6,7 +6,7 @@ import type {
   RouteEstimate,
   SlotState,
 } from '../domain/types';
-import { ProviderError, type TrafficProvider } from './trafficProvider';
+import { FATAL_KINDS, ProviderError, type TrafficProvider } from './trafficProvider';
 
 const CACHE_TTL_MS = 5 * 60_000;
 const MINUTE_MS = 60_000;
@@ -15,12 +15,6 @@ const MINUTE_MS = 60_000;
 const DEFAULT_MIN_INTERVAL_MS = 400;
 // Rate limits are usually a per-second window, so a short wait clears them; 2 retries bound the delay at ~3 s.
 const DEFAULT_RATE_LIMIT_BACKOFF_MS: readonly number[] = [1_000, 2_000];
-
-/**
- * Errors that will fail every remaining slot the same way; retrying them only burns quota.
- * `rate-limited` is fatal only once its backoff retries are exhausted.
- */
-const FATAL_KINDS: ReadonlySet<ProviderErrorKind> = new Set(['unavailable', 'rate-limited']);
 
 export interface EstimateCache {
   get(key: string, nowMs: number): RouteEstimate | undefined;

@@ -11,5 +11,8 @@ export const ERROR_COPY: Record<
   'rate-limited': { text: 'error_rate_limited', recovery: 'retry' },
   'no-route': { text: 'error_no_route', recovery: 'none' },
   offline: { text: 'error_offline', recovery: 'retry' },
+  network: { text: 'error_network', recovery: 'retry' },
+  forbidden: { text: 'error_forbidden', recovery: 'none' },
+  server: { text: 'error_server', recovery: 'retry' },
   unknown: { text: 'error_unknown', recovery: 'retry' },
 };
