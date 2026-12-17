@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  <a href="https://drive-time.unit42.fr/"><strong>Open the app</strong></a> ·
-  <a href="https://www.unit42.fr/projects">Project page on unit42.fr</a> ·
+  <a href="https://drive-time.opal42.com/"><strong>Open the app</strong></a> ·
+  <a href="https://www.opal42.com/drive-time">Project page on opal42.com</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="https://github.com/LightSeek3r/drive-time/issues">Report an issue</a>
 </p>
@@ -105,7 +105,7 @@ Geolocation and service workers need HTTPS in production (localhost is exempt).
 ## Deploy
 
 Drive Time is a Cloudflare Worker with static assets ([`wrangler.jsonc`](wrangler.jsonc)), served on
-`drive-time.unit42.fr`. To run your own copy, change the `routes` entry (or remove it to use the
+`drive-time.opal42.com` (and the old `drive-time.unit42.fr`). To run your own copy, change the `routes` entries (or remove them to use the
 `workers.dev` address) and set the key as a Worker secret:
 
 ```sh
