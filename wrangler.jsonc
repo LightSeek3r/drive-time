@@ -15,6 +15,16 @@
       "simple": { "limit": 60, "period": 60 },
     },
   ],
+  // PR previews get their own limiter so preview traffic never spends production's budget.
+  "previews": {
+    "ratelimits": [
+      {
+        "name": "API_RATE_LIMITER",
+        "namespace_id": "814208",
+        "simple": { "limit": 60, "period": 60 },
+      },
+    ],
+  },
   "routes": [
     { "pattern": "drive-time.unit42.fr", "custom_domain": true },
     { "pattern": "drive-time.opal42.com", "custom_domain": true },

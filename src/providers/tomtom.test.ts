@@ -149,13 +149,23 @@ describe('createTomTomProvider().route', () => {
       () => json({ error: 'proxy-not-configured' }, 503),
       'unavailable',
     ],
+    [
+      '403 from the proxy (request not same-origin)',
+      () => json({ error: 'forbidden' }, 403),
+      'forbidden',
+    ],
+    [
+      '502 from the proxy (TomTom unreachable)',
+      () => json({ error: 'upstream-unreachable' }, 502),
+      'server',
+    ],
     ['429', () => xml(error429, 429), 'rate-limited'],
     ['400 NO_ROUTE_FOUND', () => json(routeNoRoute, 400), 'no-route'],
     ['400 MAP_MATCHING_FAILURE', () => json(routeMapMatching, 400), 'no-route'],
     ['200 with empty routes', () => json(routeEmpty), 'no-route'],
     ['400 BAD_INPUT', () => json(routeBadInput, 400), 'unknown'],
     ['404 non-JSON body', () => xml('<h1>Not Found</h1>', 404), 'unknown'],
-    ['500', () => json({}, 500), 'unknown'],
+    ['500', () => json({}, 500), 'server'],
     ['malformed summary', () => json(routeMalformed), 'unknown'],
     ['invalid JSON', () => new Response('{"routes": [', { status: 200 }), 'unknown'],
   ] as const)('maps %s to %s', async (_label, respond, kind) => {
@@ -164,8 +174,18 @@ describe('createTomTomProvider().route', () => {
     expect(error.kind).toBe(kind);
   });
 
-  it('maps a fetch TypeError (network failure) to offline', async () => {
+  it('maps a fetch TypeError while the browser is online to network, not offline', async () => {
     const fetchImpl: typeof fetch = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    const error = await rejection(createTomTomProvider({ fetchImpl }).route(routeRequest));
+    expect(error.kind).toBe('network');
+  });
+
+  it('maps a fetch TypeError to offline when the connection dropped during the request', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    const fetchImpl: typeof fetch = async () => {
+      onLine.mockReturnValue(false);
       throw new TypeError('Failed to fetch');
     };
     const error = await rejection(createTomTomProvider({ fetchImpl }).route(routeRequest));
@@ -348,11 +368,11 @@ describe('createTomTomProvider().details', () => {
     expect(error.kind).toBe('unknown');
   });
 
-  it('maps a network failure to offline', async () => {
+  it('maps a network failure to network', async () => {
     const fetchImpl: typeof fetch = () => Promise.reject(new TypeError('Failed to fetch'));
     const error = await rejection(
       createTomTomProvider({ fetchImpl }).details({ suggestion, lang: 'en' }),
     );
-    expect(error.kind).toBe('offline');
+    expect(error.kind).toBe('network');
   });
 });
