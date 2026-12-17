@@ -6,6 +6,10 @@ All notable changes to Drive Time are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The app now lives at drive-time.opal42.com. The old drive-time.unit42.fr address keeps working.
+
 ## [0.9.0] - 2026-12-04
 
 ### Changed

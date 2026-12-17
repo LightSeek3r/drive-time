@@ -15,5 +15,8 @@
       "simple": { "limit": 60, "period": 60 },
     },
   ],
-  "routes": [{ "pattern": "drive-time.unit42.fr", "custom_domain": true }],
+  "routes": [
+    { "pattern": "drive-time.unit42.fr", "custom_domain": true },
+    { "pattern": "drive-time.opal42.com", "custom_domain": true },
+  ],
 }

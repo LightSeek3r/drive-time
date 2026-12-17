@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release, served on [drive-time.unit42.fr](https://drive-time.unit42.fr/), receives
+Only the latest release, served on [drive-time.opal42.com](https://drive-time.opal42.com/), receives
 fixes.
 
 ## Reporting a vulnerability
